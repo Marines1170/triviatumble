@@ -18,6 +18,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Build static site with decoded og-image
+        run: |
+          mkdir -p _site
+          cp -r index.html assets favicon.svg manifest.webmanifest CNAME .nojekyll _site/
+          if [ -f README.md ]; then cp README.md _site/; fi
+          base64 -d og-image.png.b64 > _site/og-image.png
+          file _site/og-image.png
+          ls -laR _site
       - name: Setup Pages
         uses: actions/configure-pages@v5
         with:
@@ -31,7 +39,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: _site
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

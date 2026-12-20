@@ -1,14 +1,14 @@
 {
   "name": "Trivia Tumble: Block Puzzle",
   "short_name": "Trivia Tumble",
-  "description": "Clear the blocks. Learn the facts. Trivia Tumble by Delavido Labs is an arcade trivia block puzzle.",
-  "start_url": "/",
+  "description": "Clear the blocks. Learn the facts. Train your brain & reflexes with 500+ trivia challenges.",
+  "start_url": "./",
   "display": "standalone",
   "background_color": "#140a2e",
   "theme_color": "#140a2e",
   "icons": [
     {
-      "src": "/favicon.svg",
+      "src": "./favicon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
