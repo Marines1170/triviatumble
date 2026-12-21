@@ -660,6 +660,7 @@ function tryPlace(index, row, col) {
 
 function haptic(ms) {
   try {
+    if (navigator.userActivation && navigator.userActivation.isActive === false) return;
     navigator.vibrate?.(ms);
   } catch {
     /* ignore unsupported haptics */
