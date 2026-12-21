@@ -27,7 +27,7 @@ export function questionTier({
 } = {}) {
   const start = startingTier(difficultyMode);
   const streakRamp = Math.floor(Math.pow(Math.max(0, triviaStreak), 1.35) / 2.8);
-  const levelRamp = Math.floor(Math.max(0, level - 1) / 9);
+  const levelRamp = Math.floor(Math.max(0, level - 1) / 7);
   const scoreRamp = Math.floor(Math.max(0, score) / 1400);
   const askedRamp = Math.floor(Math.max(0, questionsAnswered) / 5);
   const exponential = 1 + streakRamp + levelRamp + scoreRamp + askedRamp;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LEVELS, isLevelPlayable, getLevel } from "../src/game/levels.js";
+import { LEVELS, isLevelPlayable, getLevel, goalProgress } from "../src/game/levels.js";
 import { DEFAULT_SETTINGS } from "../src/game/storage.js";
 
 describe("unlocked levels", () => {
@@ -26,5 +26,16 @@ describe("unlocked levels", () => {
     const sample = getLevel(12);
     expect(sample.star2).toBeGreaterThan(0);
     expect(sample.star3).toBeGreaterThan(sample.star2);
+  });
+
+  it("gives every level a real goal target instead of a 0/1 fallback", () => {
+    for (const level of LEVELS) {
+      const progress = goalProgress(
+        { score: 0, lines: 0, bestTriviaStreak: 0, gems: 0, moves: 0 },
+        level,
+      );
+      expect(progress.target).toBeGreaterThan(1);
+    }
+    expect(getLevel(36).goal.target).toBe(10);
   });
 });

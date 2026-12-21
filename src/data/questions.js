@@ -51,7 +51,7 @@ export const QUESTIONS = [
   q("t3-h3", 3, "history", "The Code of Hammurabi was issued in which ancient civilization?", ["Babylon", "Assyria", "Sumer only", "Hittite"], "Hammurabi of Babylon promulgated the famous law stele in the 18th century BCE."),
 
   // Tier 4 — Expert
-  q("t4-h1", 4, "history", "Which Mughal emperor commissioned the Taj Mahal?", ["Shah Jahan", "Akbar", "Aurangzeb", "Jahangir"], "Shah Jahan built the mausoleum in Agra for Mumtaz Mahal."),
+  q("t4-h1", 4, "history", "Which Mughal chronicle, written for Akbar, is a major source for his reign?", ["Akbarnama", "Baburnama", "Jahangirnama", "Padshahnama"], "Abu'l-Fazl composed the Akbarnama as the official history of Akbar's court."),
   q("t4-s1", 4, "science", "What is the name of the effect in which a spinning football curves in flight?", ["Magnus effect", "Coriolis effect", "Bernoulli stall", "Doppler shift"], "Spin creates a pressure difference that deflects the ball's path."),
   q("t4-g1", 4, "geography", "Which two countries share the longest international land border?", ["Canada and the United States", "Russia and China", "Chile and Argentina", "India and Bangladesh"], "The Canada–U.S. border is the world's longest land boundary."),
   q("t4-a1", 4, "arts", "Who sculpted the Ecstasy of Saint Teresa?", ["Bernini", "Canova", "Donatello", "Michelangelo"], "Gian Lorenzo Bernini completed the Baroque chapel group in Rome in 1652."),
@@ -60,10 +60,10 @@ export const QUESTIONS = [
   q("t4-c1", 4, "culture", "The Epic of Sundiata recounts the founding of which empire?", ["Mali", "Songhai", "Ghana", "Kanem-Bornu"], "Sundiata Keita founded the Mali Empire in the 13th century."),
   q("t4-h2", 4, "history", "Which Chinese dynasty established the jinshi civil-service examination?", ["Sui", "Qin", "Han", "Song"], "The Sui dynasty created the jinshi exam that Tang and later dynasties expanded."),
   q("t4-s2", 4, "science", "What is the half-life of carbon-14 closest to?", ["5,730 years", "1,600 years", "12,300 years", "24,100 years"], "Radiocarbon dating uses carbon-14's 5,730-year half-life."),
-  q("t4-g2", 4, "geography", "Mount Kilimanjaro is in which country?", ["Tanzania", "Kenya", "Uganda", "Ethiopia"], "Kilimanjaro's highest peak, Uhuru, is in Tanzania near the Kenyan border."),
-  q("t4-a2", 4, "arts", "Which novel by Gabriel García Márquez follows the Buendía family?", ["One Hundred Years of Solitude", "Love in the Time of Cholera", "The Autumn of the Patriarch", "Chronicle of a Death Foretold"], "The 1967 novel is set in the fictional town of Macondo."),
-  q("t4-n2", 4, "nature", "What is the largest living structure built by animals?", ["Great Barrier Reef", "Amazon canopy", "Sargasso mats", "Okavango Delta"], "The Great Barrier Reef stretches more than 2,300 kilometers off Queensland."),
-  q("t4-i2", 4, "inventions", "Who discovered penicillin in 1928?", ["Alexander Fleming", "Howard Florey", "Ernst Chain", "Selman Waksman"], "Fleming observed mold inhibiting bacteria; Florey and Chain later made penicillin a usable drug."),
+  q("t4-g2", 4, "geography", "Uhuru Peak, Kilimanjaro's highest point, sits on which volcanic cone?", ["Kibo", "Mawenzi", "Shira", "Meru"], "Kilimanjaro has three cones; Kibo holds Uhuru Peak, while Mawenzi and Shira are the other two."),
+  q("t4-a2", 4, "arts", "In One Hundred Years of Solitude, what is the name of the fictional town?", ["Macondo", "Comala", "Santa María", "Yoknapatawpha"], "García Márquez set the Buendía saga in Macondo."),
+  q("t4-n2", 4, "nature", "Which coral reef system is the world's largest, stretching along Queensland?", ["Great Barrier Reef", "Belize Barrier Reef", "New Caledonia reef", "Red Sea reef"], "The Great Barrier Reef is the largest coral reef system, more than 2,300 kilometers long."),
+  q("t4-i2", 4, "inventions", "Who shared the 1945 Nobel Prize with Fleming for turning penicillin into a usable drug?", ["Florey and Chain", "Koch and Pasteur", "Salk and Sabin", "Waksman and Dubos"], "Howard Florey and Ernst Chain developed the purification and clinical use of penicillin."),
   q("t4-c2", 4, "culture", "Kathakali is a classical dance-drama from which Indian state?", ["Kerala", "Tamil Nadu", "Odisha", "Manipur"], "Kathakali is known for elaborate makeup, costume, and gesture language."),
   q("t4-s3", 4, "science", "Which law states that entropy of an isolated system never decreases?", ["Second law of thermodynamics", "First law of thermodynamics", "Third law of thermodynamics", "Zeroth law"], "The second law sets the direction of spontaneous processes."),
 
@@ -78,7 +78,7 @@ export const QUESTIONS = [
   q("t5-h2", 5, "history", "Which treaty ceded Florida from Spain to the United States in 1819?", ["Adams–Onís", "Guadalupe Hidalgo", "Paris 1783", "Ghent"], "The Adams–Onís Treaty settled the Florida purchase and western claims."),
   q("t5-s2", 5, "science", "What is the Schwarzschild radius proportional to?", ["Mass", "Charge only", "Spin only", "Luminosity"], "For a non-rotating black hole, the event-horizon radius is 2GM/c²."),
   q("t5-g2", 5, "geography", "The Dasht-e Kavir desert is in which country?", ["Iran", "Iraq", "Afghanistan", "Turkmenistan"], "The Great Salt Desert occupies north-central Iran."),
-  q("t5-a2", 5, "arts", "Who painted The Night Watch?", ["Rembrandt", "Vermeer", "Hals", "Steen"], "Rembrandt completed the militia portrait in 1642."),
+  q("t5-a2", 5, "arts", "What is the original Dutch title of Rembrandt's Night Watch?", ["The Militia Company of Captain Frans Banning Cocq", "The Anatomy Lesson of Dr. Nicolaes Tulp", "The Jewish Bride", "The Syndics of the Drapers' Guild"], "The Night Watch is a nickname; the painting is a civic-guard portrait of Frans Banning Cocq's company."),
   q("t5-n2", 5, "nature", "Which molecule is the primary oxygen-evolving catalyst in photosystem II?", ["Manganese cluster", "Iron-sulfur cube", "Copper dimer", "Zinc finger"], "The oxygen-evolving complex is a Mn4CaO5 cluster."),
   q("t5-i2", 5, "inventions", "Who formulated the uncertainty principle in 1927?", ["Heisenberg", "Schrödinger", "Bohr", "Dirac"], "Werner Heisenberg showed position and momentum cannot both be known with arbitrary precision."),
   q("t5-c2", 5, "culture", "The Epic of Gilgamesh was first written in which script?", ["Cuneiform", "Hieroglyphs", "Linear A", "Brahmi"], "The Mesopotamian epic survives on clay tablets in cuneiform."),
@@ -103,4 +103,8 @@ export const BANNED_GIMMES = [
   "What is the capital of France?",
   "How many continents are there?",
   "What is the largest planet?",
+  "Mount Kilimanjaro is in which country?",
+  "Who painted The Night Watch?",
+  "Who discovered penicillin in 1928?",
+  "Which Mughal emperor commissioned the Taj Mahal?",
 ];

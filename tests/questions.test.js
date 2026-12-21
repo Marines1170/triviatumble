@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { QUESTIONS, BANNED_GIMMES } from "../src/data/questions.js";
 import { fisherYates } from "../src/game/rng.js";
-import { shuffleQuestion } from "../src/game/trivia.js";
+import { eligibleQuestions, pickQuestion, shuffleQuestion } from "../src/game/trivia.js";
 
 describe("question bank integrity", () => {
   it("has five difficulty tiers and unique ids", () => {
@@ -29,6 +29,23 @@ describe("question bank integrity", () => {
       expect(texts).not.toContain(banned);
     }
     expect(texts.some((text) => /grand canyon/i.test(text) && /which river carved/i.test(text))).toBe(false);
+    expect(texts).not.toContain("Mount Kilimanjaro is in which country?");
+  });
+
+  it("keeps Expert and Master draws on hard tiers instead of dropping to easy leftovers", () => {
+    const expertPool = eligibleQuestions({ tier: 4 });
+    expect(expertPool.every((q) => q.tier >= 4)).toBe(true);
+    const picked = pickQuestion({
+      difficultyMode: "exponential",
+      level: 36,
+      triviaStreak: 0,
+      score: 700,
+      questionsAnswered: 0,
+      seenIds: [],
+      topic: "all",
+    }, () => 0.2);
+    expect(picked.tier).toBeGreaterThanOrEqual(4);
+    expect(picked.dealt.question).not.toBe("Mount Kilimanjaro is in which country?");
   });
 
   it("shuffles answers with Fisher-Yates without dropping the correct choice", () => {

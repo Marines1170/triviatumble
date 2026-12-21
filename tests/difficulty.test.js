@@ -13,6 +13,7 @@ describe("exponential difficulty scaling", () => {
     expect(mid).toBeGreaterThan(early);
     expect(late).toBeGreaterThan(mid);
     expect(late).toBe(5);
+    expect(questionTier({ difficultyMode: "exponential", level: 36, triviaStreak: 0, score: 700, questionsAnswered: 0 })).toBeGreaterThanOrEqual(4);
   });
 
   it("lets Hard and Expert start tougher than question one on Exponential", () => {
