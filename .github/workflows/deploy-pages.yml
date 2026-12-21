@@ -18,10 +18,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build static site with decoded og-image
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install, test, and build
+        run: |
+          npm ci
+          npm test
+          npm run build
+      - name: Assemble GitHub Pages site
         run: |
           mkdir -p _site
-          cp -r index.html assets favicon.svg manifest.webmanifest CNAME .nojekyll _site/
+          cp -r dist/. _site/
+          cp CNAME .nojekyll _site/
           if [ -f README.md ]; then cp README.md _site/; fi
           base64 -d og-image.png.b64 > _site/og-image.png
           file _site/og-image.png
