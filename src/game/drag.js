@@ -2,7 +2,7 @@ import { SIZE, canPlace, findClears, placePiece, previewCells } from "./board.js
 import { shapeSize } from "./pieces.js";
 
 export const DRAG_DEADZONE_PX = 3.5;
-export const TOUCH_LIFT_PX = 64;
+export const TOUCH_LIFT_PX = 78;
 export const SNAP_TOLERANCE_CELLS = 1.25;
 export const POP_IN_MS = 110;
 export const SNAP_BACK_MS = 120;
@@ -11,7 +11,7 @@ export const BOARD_GAP_PX = 4;
 export const BOARD_BORDER_PX = 2;
 
 export function pointerLift(pointerType) {
-  return pointerType === "touch" ? TOUCH_LIFT_PX : 0;
+  return pointerType === "touch" || pointerType === "pen" ? TOUCH_LIFT_PX : 0;
 }
 
 export function boardMetricsFromRect(

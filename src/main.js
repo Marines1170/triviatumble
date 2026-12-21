@@ -141,11 +141,12 @@ function queueBurst(amount) {
   }, 1100);
 }
 
-function celebrate(spectacular) {
+function celebrate(spectacular, { win = false } = {}) {
   const canvas = document.getElementById("celebrate-canvas");
   if (celebrateStop) celebrateStop();
   celebrateStop = launchCelebration(canvas, { spectacular });
-  sfx.celebrate(spectacular);
+  if (win) sfx.win();
+  else sfx.celebrate(spectacular);
 }
 
 function pieceHtml(piece, cell = 18, gap = 3) {
@@ -442,8 +443,6 @@ function render() {
       ${screen === "levels" ? renderLevels() : ""}
       ${screen === "play" && run ? renderPlay() : ""}
       ${renderOverlays()}
-      <canvas id="celebrate-canvas" class="celebration"></canvas>
-      <div id="drag-ghost" class="drag-ghost" data-testid="drag-ghost"></div>
     </div>
   `;
   bind();
@@ -578,7 +577,7 @@ function bind() {
     if (wonTrivia) celebrate(true);
     if (run.status === "won") {
       recordBests();
-      celebrate(true);
+      celebrate(true, { win: true });
     }
     saveRun();
     render();
@@ -588,7 +587,6 @@ function bind() {
       if (run.trivia.chosen) return;
       run = answerTrivia(run, opt);
       if (run.trivia.correct) {
-        sfx.trivia();
         celebrate(true);
         queueBurst(run.trivia.bonus?.total || 250, "trivia");
       } else sfx.wrong();
@@ -609,6 +607,7 @@ function bindBoard() {
       e.stopPropagation();
       run = rotateTrayPiece(run, i);
       selected = i;
+      sfx.rotate();
       saveRun();
       render();
     });
@@ -626,7 +625,8 @@ function onCell(r, c) {
   if (!run || run.status !== "play" || paused) return;
   if (run.bombArmed) {
     run = useBomb(run, r, c);
-    sfx.clear();
+    sfx.clear(1, run.combo || 1);
+    celebrate(false);
     afterMove();
     return;
   }
@@ -648,7 +648,10 @@ function tryPlace(index, row, col) {
   save.seenHint = true;
   sfx.place();
   haptic(12);
-  if (result.clears?.lines) sfx.clear();
+  if (result.clears?.lines) {
+    sfx.clear(result.clears.lines, run.combo || 1);
+    celebrate(result.clears.lines > 1 || (run.combo || 1) >= 3);
+  }
   if (result.bonus?.total) queueBurst(result.bonus.total, "combo");
   afterMove(result.triggerTrivia);
   popInCells(placedCells, result.clears);
@@ -686,7 +689,7 @@ function afterMove(triggerTrivia) {
     run = startTrivia(run, save.settings);
   } else if (run.status === "won") {
     recordBests();
-    celebrate(true);
+    celebrate(true, { win: true });
   }
   saveRun();
   render();
@@ -704,7 +707,7 @@ function onDragStart(e, index) {
     x: e.clientX,
     y: e.clientY,
     moved: false,
-    touch: e.pointerType === "touch",
+    touch: e.pointerType === "touch" || e.pointerType === "pen",
     pointerType: e.pointerType,
     snap: null,
     slot: e.currentTarget,
@@ -717,6 +720,7 @@ function onDragStart(e, index) {
   cacheBoardMetrics();
   cacheBoardCells();
   slotSelect();
+  sfx.pickup();
 }
 
 function slotSelect() {
@@ -810,6 +814,7 @@ function updateSnapPreview(clientX, clientY, pointerType) {
   drag.snap = next;
   const key = next ? `${next.row}:${next.col}:${next.valid ? 1 : 0}` : "";
   if (key === lastGhostKey) return;
+  if (next?.valid && lastGhostKey) sfx.snap();
   lastGhostKey = key;
   if (!next) {
     ghost = null;
@@ -917,6 +922,7 @@ window.addEventListener("scroll", () => {
 window.addEventListener("keydown", (e) => {
   if (e.key.toLowerCase() === "r" && selected != null && run) {
     run = rotateTrayPiece(run, selected);
+    sfx.rotate();
     saveRun();
     render();
   }

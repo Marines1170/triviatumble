@@ -329,7 +329,7 @@ button { cursor: pointer; }
 .cell.placed { animation: 0.11s ease-out pop-in; }
 .cell.pop { animation: 0.42s forwards spin-burst; }
 @keyframes pop-in {
-  0% { transform: scale(0.72); filter: brightness(1.4); }
+  0% { transform: scale(0.55); filter: brightness(1.45); }
   100% { transform: scale(1); filter: none; }
 }
 @keyframes spin-burst {
