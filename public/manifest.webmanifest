@@ -1,0 +1,17 @@
+{
+  "name": "Trivia Tumble: Block Puzzle",
+  "short_name": "Trivia Tumble",
+  "description": "Clear the blocks. Learn the facts. Train your brain & reflexes with 500+ trivia challenges.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#140a2e",
+  "theme_color": "#140a2e",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
