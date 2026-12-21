@@ -24,6 +24,8 @@ describe("Continue and Exit flow", () => {
     expect(paused.buttons).toEqual(["Continue", "Exit"]);
     expect(resume.buttons).toEqual(["Continue", "Exit"]);
     expect(homeContinueLabel({ mode: "classic" })).toBe("Continue");
+    expect(CONTINUE_LABEL).toBe("Continue");
+    expect(EXIT_LABEL).toBe("Exit");
   });
 
   it("advances to the next level id from Continue", () => {

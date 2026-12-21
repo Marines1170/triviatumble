@@ -30,9 +30,9 @@ describe("magnetic snap and drag helpers", () => {
     expect(shouldStartDrag(2, 1)).toBe(false);
     expect(shouldStartDrag(3, 2)).toBe(true);
     expect(pointerLift("touch")).toBe(TOUCH_LIFT_PX);
+    expect(pointerLift("pen")).toBe(TOUCH_LIFT_PX);
     expect(pointerLift("mouse")).toBe(0);
-    expect(TOUCH_LIFT_PX).toBeGreaterThanOrEqual(56);
-    expect(TOUCH_LIFT_PX).toBeLessThanOrEqual(70);
+    expect(TOUCH_LIFT_PX).toBe(78);
   });
 
   it("prefers the exact hovered cell when that placement is valid", () => {

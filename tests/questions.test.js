@@ -4,11 +4,14 @@ import { fisherYates } from "../src/game/rng.js";
 import { eligibleQuestions, pickQuestion, shuffleQuestion } from "../src/game/trivia.js";
 
 describe("question bank integrity", () => {
-  it("has five difficulty tiers and unique ids", () => {
+  it("has at least 300 questions, 60+ per tier, and unique ids and prompts", () => {
     const ids = QUESTIONS.map((q) => q.id);
+    const prompts = QUESTIONS.map((q) => q.question);
+    expect(QUESTIONS.length).toBeGreaterThanOrEqual(300);
     expect(new Set(ids).size).toBe(ids.length);
+    expect(new Set(prompts).size).toBe(prompts.length);
     for (const tier of [1, 2, 3, 4, 5]) {
-      expect(QUESTIONS.some((q) => q.tier === tier)).toBe(true);
+      expect(QUESTIONS.filter((q) => q.tier === tier).length).toBeGreaterThanOrEqual(60);
     }
   });
 
@@ -30,6 +33,7 @@ describe("question bank integrity", () => {
     }
     expect(texts.some((text) => /grand canyon/i.test(text) && /which river carved/i.test(text))).toBe(false);
     expect(texts).not.toContain("Mount Kilimanjaro is in which country?");
+    expect(texts).not.toContain("What gas do plants take in for photosynthesis?");
   });
 
   it("keeps Expert and Master draws on hard tiers instead of dropping to easy leftovers", () => {
