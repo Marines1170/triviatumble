@@ -188,8 +188,16 @@ function renderHome() {
         <a class="mode-btn mode-labs" data-testid="delavido-labs-link" href="https://delavidolabs.com" target="_blank" rel="noopener noreferrer"><strong>More from Delavido Labs</strong><span>Visit delavidolabs.com</span></a>
       </div>
       <p class="footer-note">Trivia Tumble by Delavido Labs · Clear the blocks. Learn the facts.</p>
+      ${legalLinks()}
     </main>
   `;
+}
+
+function legalLinks(compact = false) {
+  return `<nav class="legal-links${compact ? " compact" : ""}" aria-label="Privacy and support">
+    <a data-testid="privacy-link" href="https://delavidolabs.com/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>
+    <a data-testid="support-link" href="https://delavidolabs.com/support" target="_blank" rel="noopener noreferrer">Support</a>
+  </nav>`;
 }
 
 function labelMode(game) {
@@ -203,7 +211,7 @@ function renderLevels() {
     <main class="levels-page" data-testid="levels-map">
       <div class="topbar" style="padding-left:0;padding-right:0">
         <div class="brand"><strong>Levels</strong><span>${save.settings.unlockAll ? "All levels open" : "Sequential unlock"}</span></div>
-        <button class="chip-btn" data-testid="levels-home">Home</button>
+        <button class="chip-btn" data-testid="levels-exit">${EXIT_LABEL}</button>
       </div>
       <div class="world-list">
         ${CHAPTERS.map((chapter, idx) => `
@@ -368,6 +376,7 @@ function renderOverlays() {
       <label class="setting-row"><span>Topic</span>
         <select data-testid="topic-filter">${TOPICS.map((t) => `<option value="${t.id}" ${save.settings.topicFilter === t.id ? "selected" : ""}>${t.label}</option>`).join("")}</select>
       </label>
+      ${legalLinks(true)}
       <button class="primary-btn" data-testid="close-settings" style="width:100%;margin-top:12px">Done</button>
     </div></div>`;
   }
@@ -379,6 +388,7 @@ function renderOverlays() {
         <button class="primary-btn" data-testid="continue-btn">${CONTINUE_LABEL}</button>
         <button class="ghost-btn" data-testid="exit-btn">${EXIT_LABEL}</button>
       </div>
+      ${legalLinks(true)}
     </div></div>`;
   }
   if (run?.trivia && run.status === "trivia") {
@@ -453,7 +463,7 @@ function bind() {
     run = null;
     render();
   });
-  root.querySelector("[data-testid=levels-home]")?.addEventListener("click", () => {
+  root.querySelector("[data-testid=levels-exit]")?.addEventListener("click", () => {
     screen = "home";
     render();
   });
