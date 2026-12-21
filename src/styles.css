@@ -250,6 +250,8 @@ button { cursor: pointer; }
 .board {
   aspect-ratio: 1;
   touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
   background: #07060d;
   border: 2px solid #4cc9f0;
   border-radius: 18px;
@@ -265,6 +267,7 @@ button { cursor: pointer; }
   box-shadow: 0 0 0 3px #a855f759, 0 0 24px #4cc9f047, inset 0 0 24px #000000a6;
 }
 .cell {
+  touch-action: none;
   background: #12101c;
   border: 0;
   border-radius: 7px;
@@ -290,7 +293,13 @@ button { cursor: pointer; }
 .cell.ghost-ok { background: #b8ff2c47; outline: 2px solid #b8ff2cbf; }
 .cell.ghost-bad { background: #ff547038; outline: 2px solid #ff54708c; }
 .cell.clear-hint { box-shadow: inset 0 0 0 2px #fff3bf, 0 0 14px #ffd166e6; }
+.cell.ghost-ok, .cell.ghost-bad, .cell.clear-hint { transition: none; }
+.cell.placed { animation: 0.11s ease-out pop-in; }
 .cell.pop { animation: 0.42s forwards spin-burst; }
+@keyframes pop-in {
+  0% { transform: scale(0.72); filter: brightness(1.4); }
+  100% { transform: scale(1); filter: none; }
+}
 @keyframes spin-burst {
   35% { filter: brightness(1.7); transform: rotate(140deg) scale(1.18); }
   100% { opacity: 0; transform: rotate(240deg) scale(0.12); }
@@ -318,9 +327,13 @@ button { cursor: pointer; }
   gap: 8px;
   min-height: 92px;
   margin-top: 6px;
+  touch-action: none;
 }
 .tray-slot {
   touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   background: #0804148c;
   border: 1px solid #ffffff14;
   border-radius: 16px;
@@ -332,6 +345,7 @@ button { cursor: pointer; }
   position: relative;
 }
 .tray-slot.selected { outline: 3px solid #ffd166; }
+.tray-slot.drag-source .piece { opacity: 0.22; }
 .rotate-btn {
   color: #2a1600;
   z-index: 2;
@@ -356,7 +370,14 @@ button { cursor: pointer; }
   position: fixed;
   top: 0;
   left: 0;
-  transform: translate(-999px, -999px);
+  transform: translate3d(-999px, -999px, 0);
+  will-change: transform;
+}
+.drag-ghost.is-dragging {
+  transition: none !important;
+}
+.drag-ghost.snap-back {
+  transition: transform 0.12s ease-out;
 }
 .overlay {
   z-index: 50;
@@ -481,7 +502,14 @@ button { cursor: pointer; }
   transform: translateX(-50%);
   box-shadow: 0 8px #8a5600, 0 0 24px #ffd1668c;
 }
-.play-screen { padding: 0 10px 8px; overflow: hidden; }
+.play-screen {
+  padding: 0 10px 8px;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
 @media (width <= 420px) {
   .play-brand strong { font-size: 0.78rem; }
   .hud-pill b { font-size: 0.82rem; }
@@ -496,5 +524,5 @@ button { cursor: pointer; }
   .tray, .tray-slot { min-height: 78px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cell.pop, .sparkles i { animation: none; }
+  .cell.pop, .cell.placed, .sparkles i, .drag-ghost.snap-back { animation: none; transition: none; }
 }

@@ -1,6 +1,14 @@
 import "./styles.css";
 import { COLORS, colorStyle, shapeSize } from "./game/pieces.js";
-import { SIZE, canPlace, previewCells } from "./game/board.js";
+import { SIZE, previewCells } from "./game/board.js";
+import {
+  POP_IN_MS,
+  SNAP_BACK_MS,
+  boardMetricsFromRect,
+  pointerLift,
+  resolveDropTarget,
+  shouldStartDrag,
+} from "./game/drag.js";
 import { CHAPTERS, LEVELS, getLevel, isLevelPlayable, goalProgress, liveStarProgress } from "./game/levels.js";
 import { CONTINUE_LABEL, EXIT_LABEL, overlayActions, nextLevelId } from "./game/flow.js";
 import { loadSave, writeSave } from "./game/storage.js";
@@ -37,6 +45,13 @@ let showHelp = false;
 let celebrateStop = null;
 let burst = null;
 let burstTimer = 0;
+let boardMetrics = null;
+let boardCells = [];
+let dragRaf = 0;
+let pendingPointer = null;
+let lastGhostKey = "";
+let snapBackTimer = 0;
+let suppressCellClick = false;
 
 function persist() {
   writeSave(save);
@@ -133,7 +148,7 @@ function celebrate(spectacular) {
   sfx.celebrate(spectacular);
 }
 
-function pieceHtml(piece, cell = 18) {
+function pieceHtml(piece, cell = 18, gap = 3) {
   if (!piece) return "";
   const size = shapeSize(piece.cells);
   const cells = [];
@@ -144,7 +159,7 @@ function pieceHtml(piece, cell = 18) {
       cells.push(`<div class="piece-cell${on ? " filled" : ""}${on && piece.gem ? " gem" : ""}" style="width:${cell}px;height:${cell}px;${on ? style : "opacity:0"}"></div>`);
     }
   }
-  return `<div class="piece" style="grid-template-columns:repeat(${size.cols}, ${cell}px)">${cells.join("")}</div>`;
+  return `<div class="piece" style="grid-template-columns:repeat(${size.cols}, ${cell}px);gap:${gap}px">${cells.join("")}</div>`;
 }
 
 function renderHome() {
@@ -597,6 +612,7 @@ function bindBoard() {
 }
 
 function onCell(r, c) {
+  if (suppressCellClick) return;
   if (!run || run.status !== "play" || paused) return;
   if (run.bombArmed) {
     run = useBomb(run, r, c);
@@ -609,19 +625,49 @@ function onCell(r, c) {
 }
 
 function tryPlace(index, row, col) {
+  const piece = run.tray[index];
+  const placedCells = piece ? previewCells(piece.cells, row, col) : [];
   const result = placeOnBoard(run, index, row, col);
   if (!result.ok) {
     sfx.miss();
-    return;
+    return false;
   }
   run = result.run;
   selected = null;
   ghost = null;
   save.seenHint = true;
   sfx.place();
+  haptic(12);
   if (result.clears?.lines) sfx.clear();
   if (result.bonus?.total) queueBurst(result.bonus.total, "combo");
   afterMove(result.triggerTrivia);
+  popInCells(placedCells, result.clears);
+  return true;
+}
+
+function haptic(ms) {
+  try {
+    navigator.vibrate?.(ms);
+  } catch {
+    /* ignore unsupported haptics */
+  }
+}
+
+function popInCells(cells, clears) {
+  const cleared = new Set();
+  for (const r of clears?.rows || []) {
+    for (let c = 0; c < SIZE; c += 1) cleared.add(`${r}:${c}`);
+  }
+  for (const c of clears?.cols || []) {
+    for (let r = 0; r < SIZE; r += 1) cleared.add(`${r}:${c}`);
+  }
+  for (const cell of cells) {
+    if (cleared.has(`${cell.r}:${cell.c}`)) continue;
+    const el = root.querySelector(`[data-testid=cell-${cell.r}-${cell.c}]`);
+    if (!el) continue;
+    el.classList.add("placed");
+    window.setTimeout(() => el.classList.remove("placed"), POP_IN_MS + 20);
+  }
 }
 
 function afterMove(triggerTrivia) {
@@ -637,11 +683,29 @@ function afterMove(triggerTrivia) {
 }
 
 function onDragStart(e, index) {
-  if (!run?.tray[index] || run.status !== "play") return;
+  if (!run?.tray[index] || run.status !== "play" || paused) return;
+  if (e.pointerType === "mouse" && e.button !== 0) return;
+  e.preventDefault();
+  window.clearTimeout(snapBackTimer);
   selected = index;
-  drag = { index, x: e.clientX, y: e.clientY, moved: false };
-  const ghostEl = document.getElementById("drag-ghost");
-  if (ghostEl) ghostEl.innerHTML = pieceHtml(run.tray[index], 22);
+  drag = {
+    index,
+    pointerId: e.pointerId,
+    x: e.clientX,
+    y: e.clientY,
+    moved: false,
+    touch: e.pointerType === "touch",
+    pointerType: e.pointerType,
+    snap: null,
+    slot: e.currentTarget,
+  };
+  try {
+    e.currentTarget.setPointerCapture(e.pointerId);
+  } catch {
+    /* capture is best-effort on older browsers */
+  }
+  cacheBoardMetrics();
+  cacheBoardCells();
   slotSelect();
 }
 
@@ -649,36 +713,196 @@ function slotSelect() {
   root.querySelectorAll(".tray-slot").forEach((el, i) => el.classList.toggle("selected", selected === i));
 }
 
-window.addEventListener("pointermove", (e) => {
-  if (!drag || !run) return;
-  if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) drag.moved = true;
-  const ghostEl = document.getElementById("drag-ghost");
-  if (ghostEl) ghostEl.style.transform = `translate(${e.clientX - 24}px, ${e.clientY - 24}px)`;
-  const cell = cellFromPoint(e.clientX, e.clientY);
-  const piece = run.tray[drag.index];
-  if (cell && piece) {
-    const valid = canPlace(run.board, piece.cells, cell.r, cell.c);
-    ghost = { cells: previewCells(piece.cells, cell.r, cell.c), valid };
-    paintGhost();
+function cacheBoardMetrics() {
+  const board = root.querySelector("[data-testid=board]");
+  if (!board) {
+    boardMetrics = null;
+    return;
   }
-});
+  const rect = board.getBoundingClientRect();
+  const style = getComputedStyle(board);
+  boardMetrics = boardMetricsFromRect(rect, {
+    pad: parseFloat(style.paddingLeft) || 8,
+    gap: parseFloat(style.gap || style.rowGap) || 4,
+    border: parseFloat(style.borderLeftWidth) || 2,
+  });
+}
 
-window.addEventListener("pointerup", (e) => {
-  if (!drag || !run) return;
-  const cell = cellFromPoint(e.clientX, e.clientY);
+function cacheBoardCells() {
+  boardCells = [];
+  for (let r = 0; r < SIZE; r += 1) {
+    const row = [];
+    for (let c = 0; c < SIZE; c += 1) {
+      row.push(root.querySelector(`[data-testid=cell-${r}-${c}]`));
+    }
+    boardCells.push(row);
+  }
+}
+
+function dragCenter(clientX, clientY, pointerType) {
+  return { x: clientX, y: clientY - pointerLift(pointerType) };
+}
+
+function showDragGhost(piece) {
   const ghostEl = document.getElementById("drag-ghost");
-  if (ghostEl) {
-    ghostEl.style.transform = "translate(-999px,-999px)";
-    ghostEl.innerHTML = "";
+  if (!ghostEl || !piece) return;
+  const cell = Math.max(16, Math.round(boardMetrics?.cell || 22));
+  const gap = Math.max(2, Math.round(boardMetrics?.gap || 4));
+  ghostEl.innerHTML = pieceHtml(piece, cell, gap);
+  ghostEl.classList.add("is-dragging");
+  ghostEl.classList.remove("snap-back");
+  const slot = drag?.slot;
+  slot?.classList.add("drag-source");
+}
+
+function moveDragGhost(clientX, clientY, pointerType) {
+  const ghostEl = document.getElementById("drag-ghost");
+  if (!ghostEl) return;
+  const center = dragCenter(clientX, clientY, pointerType);
+  ghostEl.style.transform = `translate3d(${center.x}px, ${center.y}px, 0) translate(-50%, -50%)`;
+}
+
+function hideDragGhost() {
+  const ghostEl = document.getElementById("drag-ghost");
+  if (!ghostEl) return;
+  ghostEl.classList.remove("is-dragging", "snap-back");
+  ghostEl.style.transform = "translate3d(-999px, -999px, 0)";
+  ghostEl.innerHTML = "";
+  root.querySelectorAll(".tray-slot.drag-source").forEach((el) => el.classList.remove("drag-source"));
+}
+
+function onDragMove(e) {
+  if (!drag || !run) return;
+  if (drag.pointerId != null && e.pointerId !== drag.pointerId) return;
+  e.preventDefault();
+  pendingPointer = { x: e.clientX, y: e.clientY, pointerType: e.pointerType || drag.pointerType };
+  if (!dragRaf) dragRaf = requestAnimationFrame(flushDragFrame);
+}
+
+function flushDragFrame() {
+  dragRaf = 0;
+  if (!drag || !run || !pendingPointer) return;
+  const { x, y, pointerType } = pendingPointer;
+  if (!drag.moved && shouldStartDrag(x - drag.x, y - drag.y)) {
+    drag.moved = true;
+    showDragGhost(run.tray[drag.index]);
   }
-  if (drag.moved && cell) tryPlace(drag.index, cell.r, cell.c);
-  else {
-    selected = drag.index;
-    render();
+  if (!drag.moved) return;
+  moveDragGhost(x, y, pointerType);
+  updateSnapPreview(x, y, pointerType);
+}
+
+function updateSnapPreview(clientX, clientY, pointerType) {
+  const piece = run.tray[drag.index];
+  if (!piece || !boardMetrics) return;
+  const center = dragCenter(clientX, clientY, pointerType);
+  const next = resolveDropTarget(run.board, piece.cells, center.x, center.y, boardMetrics);
+  drag.snap = next;
+  const key = next ? `${next.row}:${next.col}:${next.valid ? 1 : 0}` : "";
+  if (key === lastGhostKey) return;
+  lastGhostKey = key;
+  if (!next) {
+    ghost = null;
+    paintGhost();
+    return;
   }
+  ghost = { cells: next.preview, valid: next.valid, clears: next.clears };
+  paintGhost();
+}
+
+function onDragEnd(e) {
+  if (!drag || !run) return;
+  if (drag.pointerId != null && e.pointerId !== drag.pointerId) return;
+  if (dragRaf) {
+    cancelAnimationFrame(dragRaf);
+    dragRaf = 0;
+  }
+  pendingPointer = { x: e.clientX, y: e.clientY, pointerType: e.pointerType || drag.pointerType };
+  if (drag.moved) flushDragFrame();
+
+  const snap = drag.snap;
+  const moved = drag.moved;
+  const index = drag.index;
+  const slot = drag.slot;
+
+  if (moved) {
+    suppressCellClick = true;
+    window.setTimeout(() => {
+      suppressCellClick = false;
+    }, 0);
+  }
+
+  if (moved && snap?.valid) {
+    hideDragGhost();
+    clearGhostPaint();
+    drag = null;
+    ghost = null;
+    lastGhostKey = "";
+    tryPlace(index, snap.row, snap.col);
+    return;
+  }
+
+  if (moved) {
+    snapBackGhost(slot);
+    sfx.miss();
+    haptic(8);
+    selected = index;
+    drag = null;
+    ghost = null;
+    lastGhostKey = "";
+    clearGhostPaint();
+    slotSelect();
+    return;
+  }
+
+  hideDragGhost();
+  selected = index;
   drag = null;
   ghost = null;
+  lastGhostKey = "";
+  render();
+}
+
+function onDragCancel(e) {
+  if (!drag) return;
+  if (e && drag.pointerId != null && e.pointerId !== drag.pointerId) return;
+  if (dragRaf) {
+    cancelAnimationFrame(dragRaf);
+    dragRaf = 0;
+  }
+  hideDragGhost();
+  clearGhostPaint();
+  drag = null;
+  ghost = null;
+  lastGhostKey = "";
+  pendingPointer = null;
+}
+
+function snapBackGhost(slot) {
+  const ghostEl = document.getElementById("drag-ghost");
+  if (!ghostEl || !slot) {
+    hideDragGhost();
+    return;
+  }
+  const rect = slot.getBoundingClientRect();
+  ghostEl.classList.remove("is-dragging");
+  ghostEl.classList.add("snap-back");
+  ghostEl.style.transform = `translate3d(${rect.left + rect.width / 2}px, ${rect.top + rect.height / 2}px, 0) translate(-50%, -50%)`;
+  window.clearTimeout(snapBackTimer);
+  snapBackTimer = window.setTimeout(() => {
+    hideDragGhost();
+  }, SNAP_BACK_MS);
+}
+
+window.addEventListener("pointermove", onDragMove, { passive: false });
+window.addEventListener("pointerup", onDragEnd);
+window.addEventListener("pointercancel", onDragCancel);
+window.addEventListener("resize", () => {
+  if (drag) cacheBoardMetrics();
 });
+window.addEventListener("scroll", () => {
+  if (drag) cacheBoardMetrics();
+}, { passive: true });
 
 window.addEventListener("keydown", (e) => {
   if (e.key.toLowerCase() === "r" && selected != null && run) {
@@ -688,25 +912,21 @@ window.addEventListener("keydown", (e) => {
   }
 });
 
-function cellFromPoint(x, y) {
-  const board = root.querySelector("[data-testid=board]");
-  if (!board) return null;
-  const rect = board.getBoundingClientRect();
-  if (x < rect.left || y < rect.top || x > rect.right || y > rect.bottom) return null;
-  const c = Math.min(SIZE - 1, Math.max(0, Math.floor(((x - rect.left) / rect.width) * SIZE)));
-  const r = Math.min(SIZE - 1, Math.max(0, Math.floor(((y - rect.top) / rect.height) * SIZE)));
-  return { r, c };
+function clearGhostPaint() {
+  paintGhost(true);
 }
 
-function paintGhost() {
-  if (!ghost) return;
+function paintGhost(clearOnly = false) {
+  const rows = ghost?.clears?.rows || [];
+  const cols = ghost?.clears?.cols || [];
   for (let r = 0; r < SIZE; r += 1) {
     for (let c = 0; c < SIZE; c += 1) {
-      const el = root.querySelector(`[data-testid=cell-${r}-${c}]`);
+      const el = boardCells[r]?.[c] || root.querySelector(`[data-testid=cell-${r}-${c}]`);
       if (!el) continue;
-      const on = ghost.cells.some((p) => p.r === r && p.c === c);
-      el.classList.toggle("ghost-ok", on && ghost.valid);
-      el.classList.toggle("ghost-bad", on && !ghost.valid);
+      const on = !clearOnly && ghost?.cells?.some((p) => p.r === r && p.c === c);
+      el.classList.toggle("ghost-ok", Boolean(on && ghost.valid));
+      el.classList.toggle("ghost-bad", Boolean(on && !ghost.valid));
+      el.classList.toggle("clear-hint", Boolean(!clearOnly && ghost?.valid && (rows.includes(r) || cols.includes(c))));
     }
   }
 }
