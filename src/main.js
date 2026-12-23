@@ -147,7 +147,7 @@ function ensureHintNode(testid, className, html) {
   return el;
 }
 
-function placeCalloutAboveTray(el, anchor) {
+function placeCalloutAboveTray(el, anchor, minTop = null) {
   if (!el || !anchor) return;
   const pad = 8;
   const br = anchor.getBoundingClientRect();
@@ -156,10 +156,14 @@ function placeCalloutAboveTray(el, anchor) {
   let left = br.left + br.width / 2 - tw / 2;
   left = Math.max(pad, Math.min(left, window.innerWidth - tw - pad));
   const board = root.querySelector("[data-testid=board]");
-  const tray = root.querySelector("[data-testid=tray]");
+  const power = root.querySelector(".power-row");
+  const banner = root.querySelector("[data-testid=first-hint]");
   const boardBottom = board?.getBoundingClientRect().bottom ?? br.top - 80;
-  const trayTop = tray?.getBoundingClientRect().top ?? br.top;
-  let top = Math.min(boardBottom - th - 12, trayTop - th - 56);
+  const powerTop = power?.getBoundingClientRect().top ?? br.top - 48;
+  let top = banner ? banner.getBoundingClientRect().top : (minTop ?? boardBottom) + 6;
+  if (minTop != null) top = Math.max(top, minTop + 6);
+  if (top + th > powerTop - 4) top = Math.max(boardBottom + 4, powerTop - th - 4);
+  if (top < boardBottom + 4) top = boardBottom + 4;
   top = Math.max(pad, top);
   el.style.left = `${Math.round(left)}px`;
   el.style.top = `${Math.round(top)}px`;
@@ -189,34 +193,41 @@ function paintRotateHints() {
     btn.classList.toggle("nudge", needsRotate && selected === i);
   }
 
-  const tooltip = root.querySelector("[data-testid=rotate-hint-tooltip]");
-  if (!hintOn) tooltip?.remove();
-  else if (tooltip) {
-    const anchor = root.querySelector(`[data-testid=rotate-piece-${target}]`);
-    placeCalloutAboveTray(tooltip, anchor);
-  }
-
+  let stackBottom = null;
   if (hintOn && rotateHintToastVisible) {
     const toast = ensureHintNode("rotate-hint-toast", "rotate-hint-toast", ROTATE_TOAST);
     const board = root.querySelector("[data-testid=board]");
-    const tooltip = root.querySelector("[data-testid=rotate-hint-tooltip]");
     const pad = 8;
     const tw = toast.offsetWidth || Math.min(320, window.innerWidth - pad * 2);
     const th = toast.offsetHeight || 40;
     let left = (window.innerWidth - tw) / 2;
     left = Math.max(pad, Math.min(left, window.innerWidth - tw - pad));
-    const boardRect = board?.getBoundingClientRect();
-    const tooltipTop = tooltip?.getBoundingClientRect().top;
-    let top = (tooltipTop ?? boardRect?.bottom ?? 120) - th - 10;
-    if (boardRect) top = Math.min(top, boardRect.bottom - th - 78);
-    if (boardRect) top = Math.max(boardRect.top + 8, top);
-    if (top < pad) top = pad;
+    const banner = root.querySelector("[data-testid=first-hint]");
+    const power = root.querySelector(".power-row");
+    const boardBottom = board?.getBoundingClientRect().bottom ?? 120;
+    let top = banner ? banner.getBoundingClientRect().top : boardBottom + 6;
+    const powerTop = power?.getBoundingClientRect().top;
+    if (powerTop != null && top + th > powerTop - 4) top = Math.max(boardBottom + 4, powerTop - th - 4);
+    top = Math.max(pad, top);
     toast.style.transform = "none";
     toast.style.left = `${Math.round(left)}px`;
     toast.style.top = `${Math.round(top)}px`;
     toast.style.bottom = "auto";
+    stackBottom = top + th;
   } else {
     root.querySelector("[data-testid=rotate-hint-toast]")?.remove();
+  }
+
+  const tooltip = root.querySelector("[data-testid=rotate-hint-tooltip]");
+  if (!hintOn) tooltip?.remove();
+  else if (tooltip) {
+    if (rotateHintToastVisible) {
+      tooltip.style.visibility = "hidden";
+    } else {
+      tooltip.style.visibility = "";
+      const anchor = root.querySelector(`[data-testid=rotate-piece-${target}]`);
+      placeCalloutAboveTray(tooltip, anchor, stackBottom);
+    }
   }
 
   if (needsRotate && rotateFitNudgeVisible) {
@@ -508,7 +519,7 @@ function renderPlay() {
             .join("")}
         </div>
       </div>
-      ${save.seenHint ? "" : `<div class="hint-banner" data-testid="first-hint">Drag a block, or tap a piece then a square. Tap ↻ Rotate or press R to spin.</div>`}
+      ${save.seenHint ? "" : `<div class="hint-banner${shouldShowRotateHint(save) ? " is-spacer" : ""}" data-testid="first-hint">Drag a block, or tap a piece then a square. Tap ↻ Rotate or press R to spin.</div>`}
       ${
         shouldShowRotateHint(save)
           ? `<div class="rotate-hint-tooltip" data-testid="rotate-hint-tooltip" role="status">

@@ -278,6 +278,7 @@ button { cursor: pointer; }
   font-size: 0.78rem;
   font-weight: 800;
 }
+.hint-banner.is-spacer { visibility: hidden; }
 .board-stage { flex: 1; display: flex; justify-content: center; align-items: center; min-height: 0; }
 .board {
   aspect-ratio: 1;
@@ -425,7 +426,8 @@ button { cursor: pointer; }
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 8px 6px 8px 12px;
+  min-height: 44px;
+  padding: 0 2px 0 12px;
   font-size: 0.82rem;
   white-space: nowrap;
 }
