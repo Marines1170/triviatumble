@@ -20,6 +20,7 @@ export function defaultSave() {
     activeGame: null,
     resumePlay: false,
     seenHint: false,
+    seenRotateHint: false,
   };
 }
 
@@ -42,6 +43,7 @@ export function loadSave(storage = globalThis.localStorage) {
       seenQuestionIds: Array.isArray(parsed.seenQuestionIds) ? parsed.seenQuestionIds : [],
       activeGame: parsed.activeGame || null,
       resumePlay: Boolean(parsed.resumePlay && parsed.activeGame),
+      seenRotateHint: Boolean(parsed.seenRotateHint),
     };
   } catch {
     return fallback;
