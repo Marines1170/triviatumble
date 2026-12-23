@@ -12,6 +12,17 @@ import {
 import { CHAPTERS, LEVELS, getLevel, isLevelPlayable, goalProgress, liveStarProgress } from "./game/levels.js";
 import { CONTINUE_LABEL, EXIT_LABEL, overlayActions, nextLevelId } from "./game/flow.js";
 import { loadSave, writeSave } from "./game/storage.js";
+import {
+  ROTATE_FIT_NUDGE,
+  ROTATE_TOAST,
+  ROTATE_TOOLTIP,
+  isRotateHintSeen,
+  markRotateHintSeen,
+  pieceNeedsRotateToFit,
+  readRotateHintSeen,
+  shouldRetireRotateHint,
+  shouldShowRotateHint,
+} from "./game/rotateHint.js";
 import { TOPICS } from "./game/trivia.js";
 import { TIER_LABELS } from "./game/difficulty.js";
 import { setAudio, sfx } from "./game/audio.js";
@@ -34,6 +45,7 @@ import {
 
 const root = document.getElementById("root");
 let save = loadSave();
+if (readRotateHintSeen()) save.seenRotateHint = true;
 let screen = save.resumePlay && save.activeGame ? "play" : "home";
 let run = save.resumePlay && save.activeGame ? save.activeGame : null;
 let selected = null;
@@ -52,9 +64,159 @@ let pendingPointer = null;
 let lastGhostKey = "";
 let snapBackTimer = 0;
 let suppressCellClick = false;
+let rotateHintToastVisible = false;
+let rotateHintToastShown = false;
+let rotateHintToastTimer = 0;
+let rotateFitNudgeVisible = false;
+let rotateFitNudgeTimer = 0;
+let rotatedThisSession = false;
 
 function persist() {
+  if (save.seenRotateHint) markRotateHintSeen(save);
   writeSave(save);
+}
+
+function retireRotateHint() {
+  markRotateHintSeen(save);
+  persist();
+  rotateHintToastVisible = false;
+  window.clearTimeout(rotateHintToastTimer);
+}
+
+function maybeRetireRotateHint() {
+  if (
+    shouldRetireRotateHint({
+      seenRotateHint: isRotateHintSeen(save),
+      rotated: rotatedThisSession,
+      moves: run?.moves || 0,
+    })
+  ) {
+    retireRotateHint();
+  }
+}
+
+function showRotateToastIfNeeded() {
+  if (!shouldShowRotateHint(save) || rotateHintToastShown || rotatedThisSession) return;
+  rotateHintToastShown = true;
+  rotateHintToastVisible = true;
+  window.clearTimeout(rotateHintToastTimer);
+  rotateHintToastTimer = window.setTimeout(() => {
+    rotateHintToastVisible = false;
+    root.querySelector("[data-testid=rotate-hint-toast]")?.remove();
+  }, 4200);
+}
+
+function hideRotateFitNudge() {
+  rotateFitNudgeVisible = false;
+  window.clearTimeout(rotateFitNudgeTimer);
+  root.querySelector("[data-testid=rotate-fit-nudge]")?.remove();
+}
+
+function selectedNeedsRotateToFit() {
+  if (!run || selected == null) return false;
+  return pieceNeedsRotateToFit(run.board, run.tray[selected]);
+}
+
+function showRotateFitNudge() {
+  if (!selectedNeedsRotateToFit()) {
+    hideRotateFitNudge();
+    return;
+  }
+  rotateFitNudgeVisible = true;
+  window.clearTimeout(rotateFitNudgeTimer);
+  rotateFitNudgeTimer = window.setTimeout(() => {
+    hideRotateFitNudge();
+  }, 2800);
+}
+
+function hintTargetIndex() {
+  if (selected != null && run?.tray[selected]) return selected;
+  return run?.tray.findIndex(Boolean) ?? 0;
+}
+
+function ensureHintNode(testid, className, html) {
+  let el = root.querySelector(`[data-testid="${testid}"]`);
+  if (!el) {
+    el = document.createElement("div");
+    el.className = className;
+    el.dataset.testid = testid;
+    el.setAttribute("role", "status");
+    el.innerHTML = html;
+    (root.querySelector(".play-screen") || root).appendChild(el);
+  }
+  return el;
+}
+
+function clampHintBox(el, anchor, preferAbove = true) {
+  if (!el || !anchor) return;
+  const pad = 8;
+  const br = anchor.getBoundingClientRect();
+  const tw = el.offsetWidth || 220;
+  const th = el.offsetHeight || 40;
+  let left = br.left + br.width / 2 - tw / 2;
+  left = Math.max(pad, Math.min(left, window.innerWidth - tw - pad));
+  let top = preferAbove ? br.top - th - 12 : br.bottom + 12;
+  if (preferAbove && top < pad) top = Math.min(br.bottom + 12, window.innerHeight - th - pad);
+  if (!preferAbove && top + th > window.innerHeight - pad) top = Math.max(pad, br.top - th - 12);
+  el.style.left = `${Math.round(left)}px`;
+  el.style.top = `${Math.round(top)}px`;
+  const arrow = el.querySelector(".rotate-hint-arrow");
+  if (arrow) {
+    const arrowX = br.left + br.width / 2 - left;
+    arrow.style.left = `${Math.round(Math.max(16, Math.min(arrowX, tw - 16)))}px`;
+  }
+}
+
+function paintRotateHints() {
+  if (screen !== "play" || !run) return;
+  const hintOn = shouldShowRotateHint(save);
+  const target = hintTargetIndex();
+  const needsRotate = selectedNeedsRotateToFit();
+  for (let i = 0; i < 3; i += 1) {
+    const btn = root.querySelector(`[data-testid=rotate-piece-${i}]`);
+    if (!btn) continue;
+    const attention = (hintOn && i === target) || (needsRotate && selected === i);
+    btn.classList.toggle("attention", attention);
+    btn.classList.toggle("nudge", needsRotate && selected === i);
+  }
+
+  const tooltip = root.querySelector("[data-testid=rotate-hint-tooltip]");
+  if (!hintOn) tooltip?.remove();
+  else if (tooltip) {
+    const anchor = root.querySelector(`[data-testid=rotate-piece-${target}]`);
+    clampHintBox(tooltip, anchor, true);
+  }
+
+  if (hintOn && rotateHintToastVisible) {
+    const toast = ensureHintNode("rotate-hint-toast", "rotate-hint-toast", ROTATE_TOAST);
+    const tray = root.querySelector("[data-testid=tray]");
+    const pad = 8;
+    const tw = toast.offsetWidth || Math.min(320, window.innerWidth - pad * 2);
+    const th = toast.offsetHeight || 40;
+    let left = (window.innerWidth - tw) / 2;
+    left = Math.max(pad, Math.min(left, window.innerWidth - tw - pad));
+    const trayTop = tray?.getBoundingClientRect().top ?? window.innerHeight - 140;
+    let top = trayTop - th - 10;
+    if (top < pad) top = pad;
+    toast.style.transform = "none";
+    toast.style.left = `${Math.round(left)}px`;
+    toast.style.top = `${Math.round(top)}px`;
+    toast.style.bottom = "auto";
+  } else {
+    root.querySelector("[data-testid=rotate-hint-toast]")?.remove();
+  }
+
+  if (needsRotate && rotateFitNudgeVisible) {
+    const nudge = ensureHintNode(
+      "rotate-fit-nudge",
+      "rotate-fit-nudge",
+      `${ROTATE_FIT_NUDGE}<i class="rotate-hint-arrow" aria-hidden="true"></i>`,
+    );
+    const anchor = root.querySelector(`[data-testid=rotate-piece-${selected}]`);
+    clampHintBox(nudge, anchor, true);
+  } else {
+    root.querySelector("[data-testid=rotate-fit-nudge]")?.remove();
+  }
 }
 
 function applyAudio() {
@@ -84,6 +246,10 @@ function startMode(mode, levelId) {
   selected = null;
   paused = false;
   screen = "play";
+  rotatedThisSession = false;
+  rotateHintToastShown = false;
+  rotateHintToastVisible = false;
+  hideRotateFitNudge();
   saveRun();
   render();
 }
@@ -329,7 +495,18 @@ function renderPlay() {
             .join("")}
         </div>
       </div>
-      ${save.seenHint ? "" : `<div class="hint-banner" data-testid="first-hint">Drag a block, or tap a piece then a square. Tap ↻ or press R to rotate.</div>`}
+      ${save.seenHint ? "" : `<div class="hint-banner" data-testid="first-hint">Drag a block, or tap a piece then a square. Tap ↻ Rotate or press R to spin.</div>`}
+      ${
+        shouldShowRotateHint(save)
+          ? `<div class="rotate-hint-tooltip" data-testid="rotate-hint-tooltip" role="status">
+              <span>${ROTATE_TOOLTIP}</span>
+              <button type="button" class="rotate-hint-dismiss" data-testid="rotate-hint-dismiss" aria-label="Dismiss rotate tip">×</button>
+              <i class="rotate-hint-arrow" aria-hidden="true"></i>
+            </div>`
+          : ""
+      }
+      ${rotateHintToastVisible && shouldShowRotateHint(save) ? `<div class="rotate-hint-toast" data-testid="rotate-hint-toast" role="status">${ROTATE_TOAST}</div>` : ""}
+      ${rotateFitNudgeVisible && selectedNeedsRotateToFit() ? `<div class="rotate-fit-nudge" data-testid="rotate-fit-nudge" role="status">${ROTATE_FIT_NUDGE}<i class="rotate-hint-arrow" aria-hidden="true"></i></div>` : ""}
       <div class="power-row">
         <button class="power-btn" data-testid="bomb-btn" ${run.bombs ? "" : "disabled"}>Bomb ×${run.bombs}</button>
         <button class="power-btn" data-testid="swap-btn" ${run.swaps ? "" : "disabled"}>Swap ×${run.swaps}</button>
@@ -342,7 +519,16 @@ function renderPlay() {
             (piece, i) => `
           <div class="tray-slot${selected === i ? " selected" : ""}" data-testid="tray-piece-${i}">
             ${pieceHtml(piece)}
-            ${piece ? `<button class="rotate-btn" data-testid="rotate-piece-${i}" aria-label="Rotate piece">↻</button>` : ""}
+            ${
+              piece
+                ? `<button class="rotate-btn${
+                    (shouldShowRotateHint(save) && i === hintTargetIndex()) ||
+                    (selected === i && pieceNeedsRotateToFit(run.board, piece))
+                      ? " attention"
+                      : ""
+                  }${selected === i && pieceNeedsRotateToFit(run.board, piece) ? " nudge" : ""}" data-testid="rotate-piece-${i}" aria-label="Rotate">↻</button>`
+                : ""
+            }
           </div>`,
           )
           .join("")}
@@ -446,6 +632,7 @@ function render() {
     </div>
   `;
   bind();
+  paintRotateHints();
 }
 
 function bind() {
@@ -567,6 +754,11 @@ function bind() {
     saveRun();
     render();
   });
+  root.querySelector("[data-testid=rotate-hint-dismiss]")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    retireRotateHint();
+    render();
+  });
   root.querySelector("[data-testid=fifty-btn]")?.addEventListener("click", () => {
     run = useFiftyFifty(run);
     render();
@@ -607,8 +799,11 @@ function bindBoard() {
       e.stopPropagation();
       run = rotateTrayPiece(run, i);
       selected = i;
+      rotatedThisSession = true;
+      retireRotateHint();
       sfx.rotate();
       saveRun();
+      showRotateFitNudge();
       render();
     });
     slot?.addEventListener("pointerdown", (e) => onDragStart(e, i));
@@ -640,12 +835,18 @@ function tryPlace(index, row, col) {
   const result = placeOnBoard(run, index, row, col);
   if (!result.ok) {
     sfx.miss();
+    showRotateToastIfNeeded();
+    showRotateFitNudge();
+    paintRotateHints();
     return false;
   }
   run = result.run;
   selected = null;
   ghost = null;
   save.seenHint = true;
+  showRotateToastIfNeeded();
+  maybeRetireRotateHint();
+  hideRotateFitNudge();
   sfx.place();
   haptic(12);
   if (result.clears?.lines) {
@@ -702,6 +903,8 @@ function onDragStart(e, index) {
   e.preventDefault();
   window.clearTimeout(snapBackTimer);
   selected = index;
+  showRotateToastIfNeeded();
+  showRotateFitNudge();
   drag = {
     index,
     pointerId: e.pointerId,
@@ -721,11 +924,13 @@ function onDragStart(e, index) {
   cacheBoardMetrics();
   cacheBoardCells();
   slotSelect();
+  paintRotateHints();
   sfx.pickup();
 }
 
 function slotSelect() {
   root.querySelectorAll(".tray-slot").forEach((el, i) => el.classList.toggle("selected", selected === i));
+  paintRotateHints();
 }
 
 function cacheBoardMetrics() {
@@ -868,6 +1073,8 @@ function onDragEnd(e) {
     lastGhostKey = "";
     clearGhostPaint();
     slotSelect();
+    showRotateFitNudge();
+    paintRotateHints();
     return;
   }
 
@@ -876,6 +1083,8 @@ function onDragEnd(e) {
   drag = null;
   ghost = null;
   lastGhostKey = "";
+  showRotateToastIfNeeded();
+  showRotateFitNudge();
   render();
 }
 
@@ -915,6 +1124,7 @@ window.addEventListener("pointerup", onDragEnd);
 window.addEventListener("pointercancel", onDragCancel);
 window.addEventListener("resize", () => {
   if (drag) cacheBoardMetrics();
+  paintRotateHints();
 });
 window.addEventListener("scroll", () => {
   if (drag) cacheBoardMetrics();
@@ -923,8 +1133,11 @@ window.addEventListener("scroll", () => {
 window.addEventListener("keydown", (e) => {
   if (e.key.toLowerCase() === "r" && selected != null && run) {
     run = rotateTrayPiece(run, selected);
+    rotatedThisSession = true;
+    retireRotateHint();
     sfx.rotate();
     saveRun();
+    showRotateFitNudge();
     render();
   }
 });
