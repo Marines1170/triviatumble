@@ -147,7 +147,7 @@ function ensureHintNode(testid, className, html) {
   return el;
 }
 
-function clampHintBox(el, anchor, preferAbove = true) {
+function placeCalloutAboveTray(el, anchor) {
   if (!el || !anchor) return;
   const pad = 8;
   const br = anchor.getBoundingClientRect();
@@ -155,15 +155,24 @@ function clampHintBox(el, anchor, preferAbove = true) {
   const th = el.offsetHeight || 40;
   let left = br.left + br.width / 2 - tw / 2;
   left = Math.max(pad, Math.min(left, window.innerWidth - tw - pad));
-  let top = preferAbove ? br.top - th - 12 : br.bottom + 12;
-  if (preferAbove && top < pad) top = Math.min(br.bottom + 12, window.innerHeight - th - pad);
-  if (!preferAbove && top + th > window.innerHeight - pad) top = Math.max(pad, br.top - th - 12);
+  const board = root.querySelector("[data-testid=board]");
+  const tray = root.querySelector("[data-testid=tray]");
+  const boardBottom = board?.getBoundingClientRect().bottom ?? br.top - 80;
+  const trayTop = tray?.getBoundingClientRect().top ?? br.top;
+  let top = Math.min(boardBottom - th - 12, trayTop - th - 56);
+  top = Math.max(pad, top);
   el.style.left = `${Math.round(left)}px`;
   el.style.top = `${Math.round(top)}px`;
+  const arrowX = Math.round(Math.max(16, Math.min(br.left + br.width / 2 - left, tw - 16)));
+  const stemH = Math.max(10, Math.round(br.top - (top + th) - 8));
+  el.style.setProperty("--hint-arrow-x", `${arrowX}px`);
+  el.style.setProperty("--hint-stem", `${stemH}px`);
   const arrow = el.querySelector(".rotate-hint-arrow");
-  if (arrow) {
-    const arrowX = br.left + br.width / 2 - left;
-    arrow.style.left = `${Math.round(Math.max(16, Math.min(arrowX, tw - 16)))}px`;
+  if (arrow) arrow.style.left = `${arrowX}px`;
+  const stem = el.querySelector(".rotate-hint-stem");
+  if (stem) {
+    stem.style.left = `${arrowX}px`;
+    stem.style.height = `${stemH}px`;
   }
 }
 
@@ -184,21 +193,23 @@ function paintRotateHints() {
   if (!hintOn) tooltip?.remove();
   else if (tooltip) {
     const anchor = root.querySelector(`[data-testid=rotate-piece-${target}]`);
-    clampHintBox(tooltip, anchor, true);
+    placeCalloutAboveTray(tooltip, anchor);
   }
 
   if (hintOn && rotateHintToastVisible) {
     const toast = ensureHintNode("rotate-hint-toast", "rotate-hint-toast", ROTATE_TOAST);
-    const tray = root.querySelector("[data-testid=tray]");
-    const power = root.querySelector(".power-row");
+    const board = root.querySelector("[data-testid=board]");
+    const tooltip = root.querySelector("[data-testid=rotate-hint-tooltip]");
     const pad = 8;
     const tw = toast.offsetWidth || Math.min(320, window.innerWidth - pad * 2);
     const th = toast.offsetHeight || 40;
     let left = (window.innerWidth - tw) / 2;
     left = Math.max(pad, Math.min(left, window.innerWidth - tw - pad));
-    const trayTop = tray?.getBoundingClientRect().top ?? window.innerHeight - 140;
-    const powerTop = power?.getBoundingClientRect().top ?? trayTop;
-    let top = powerTop - th - 8;
+    const boardRect = board?.getBoundingClientRect();
+    const tooltipTop = tooltip?.getBoundingClientRect().top;
+    let top = (tooltipTop ?? boardRect?.bottom ?? 120) - th - 10;
+    if (boardRect) top = Math.min(top, boardRect.bottom - th - 78);
+    if (boardRect) top = Math.max(boardRect.top + 8, top);
     if (top < pad) top = pad;
     toast.style.transform = "none";
     toast.style.left = `${Math.round(left)}px`;
@@ -212,10 +223,10 @@ function paintRotateHints() {
     const nudge = ensureHintNode(
       "rotate-fit-nudge",
       "rotate-fit-nudge",
-      `${ROTATE_FIT_NUDGE}<i class="rotate-hint-arrow" aria-hidden="true"></i>`,
+      `${ROTATE_FIT_NUDGE}<i class="rotate-hint-stem" aria-hidden="true"></i><i class="rotate-hint-arrow" aria-hidden="true"></i>`,
     );
     const anchor = root.querySelector(`[data-testid=rotate-piece-${selected}]`);
-    clampHintBox(nudge, anchor, true);
+    placeCalloutAboveTray(nudge, anchor);
   } else {
     root.querySelector("[data-testid=rotate-fit-nudge]")?.remove();
   }
@@ -503,12 +514,13 @@ function renderPlay() {
           ? `<div class="rotate-hint-tooltip" data-testid="rotate-hint-tooltip" role="status">
               <span>${ROTATE_TOOLTIP}</span>
               <button type="button" class="rotate-hint-dismiss" data-testid="rotate-hint-dismiss" aria-label="Dismiss rotate tip">×</button>
+              <i class="rotate-hint-stem" aria-hidden="true"></i>
               <i class="rotate-hint-arrow" aria-hidden="true"></i>
             </div>`
           : ""
       }
       ${rotateHintToastVisible && shouldShowRotateHint(save) ? `<div class="rotate-hint-toast" data-testid="rotate-hint-toast" role="status">${ROTATE_TOAST}</div>` : ""}
-      ${rotateFitNudgeVisible && selectedNeedsRotateToFit() ? `<div class="rotate-fit-nudge" data-testid="rotate-fit-nudge" role="status">${ROTATE_FIT_NUDGE}<i class="rotate-hint-arrow" aria-hidden="true"></i></div>` : ""}
+      ${rotateFitNudgeVisible && selectedNeedsRotateToFit() ? `<div class="rotate-fit-nudge" data-testid="rotate-fit-nudge" role="status">${ROTATE_FIT_NUDGE}<i class="rotate-hint-stem" aria-hidden="true"></i><i class="rotate-hint-arrow" aria-hidden="true"></i></div>` : ""}
       <div class="power-row">
         <button class="power-btn" data-testid="bomb-btn" ${run.bombs ? "" : "disabled"}>Bomb ×${run.bombs}</button>
         <button class="power-btn" data-testid="swap-btn" ${run.swaps ? "" : "disabled"}>Swap ×${run.swaps}</button>
