@@ -190,13 +190,15 @@ function paintRotateHints() {
   if (hintOn && rotateHintToastVisible) {
     const toast = ensureHintNode("rotate-hint-toast", "rotate-hint-toast", ROTATE_TOAST);
     const tray = root.querySelector("[data-testid=tray]");
+    const power = root.querySelector(".power-row");
     const pad = 8;
     const tw = toast.offsetWidth || Math.min(320, window.innerWidth - pad * 2);
     const th = toast.offsetHeight || 40;
     let left = (window.innerWidth - tw) / 2;
     left = Math.max(pad, Math.min(left, window.innerWidth - tw - pad));
     const trayTop = tray?.getBoundingClientRect().top ?? window.innerHeight - 140;
-    let top = trayTop - th - 10;
+    const powerTop = power?.getBoundingClientRect().top ?? trayTop;
+    let top = powerTop - th - 8;
     if (top < pad) top = pad;
     toast.style.transform = "none";
     toast.style.left = `${Math.round(left)}px`;

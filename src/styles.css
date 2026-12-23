@@ -418,7 +418,8 @@ button { cursor: pointer; }
   line-height: 1.2;
   position: fixed;
   max-width: calc(100vw - 16px);
-  pointer-events: auto;
+  overflow: visible;
+  pointer-events: none;
 }
 .rotate-hint-tooltip {
   display: flex;
@@ -453,6 +454,7 @@ button { cursor: pointer; }
   font-weight: 900;
   line-height: 1;
   padding: 0;
+  pointer-events: auto;
 }
 .rotate-hint-arrow {
   width: 12px;
