@@ -1,3 +1,5 @@
+import { defaultDailyStreak, normalizeDailyStreak } from "./dailyStreak.js";
+
 export const SAVE_KEY = "trivia-tumble-v1";
 
 export const DEFAULT_SETTINGS = {
@@ -21,6 +23,7 @@ export function defaultSave() {
     resumePlay: false,
     seenHint: false,
     seenRotateHint: false,
+    dailyStreak: defaultDailyStreak(),
   };
 }
 
@@ -44,6 +47,7 @@ export function loadSave(storage = globalThis.localStorage) {
       activeGame: parsed.activeGame || null,
       resumePlay: Boolean(parsed.resumePlay && parsed.activeGame),
       seenRotateHint: Boolean(parsed.seenRotateHint),
+      dailyStreak: normalizeDailyStreak(parsed.dailyStreak),
     };
   } catch {
     return fallback;

@@ -7,7 +7,7 @@ describe("question bank integrity", () => {
   it("has at least 300 questions, 60+ per tier, and unique ids and prompts", () => {
     const ids = QUESTIONS.map((q) => q.id);
     const prompts = QUESTIONS.map((q) => q.question);
-    expect(QUESTIONS.length).toBeGreaterThanOrEqual(300);
+    expect(QUESTIONS.length).toBeGreaterThanOrEqual(320);
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(prompts).size).toBe(prompts.length);
     for (const tier of [1, 2, 3, 4, 5]) {
@@ -34,6 +34,25 @@ describe("question bank integrity", () => {
     expect(texts.some((text) => /grand canyon/i.test(text) && /which river carved/i.test(text))).toBe(false);
     expect(texts).not.toContain("Mount Kilimanjaro is in which country?");
     expect(texts).not.toContain("What gas do plants take in for photosynthesis?");
+  });
+
+  it("keeps Tier 1 approachable and makes the Venus spin question unambiguous", () => {
+    const tier1 = QUESTIONS.filter((q) => q.tier === 1);
+    const tier1Text = tier1.map((q) => q.question).join("\n");
+    expect(tier1.length).toBeGreaterThanOrEqual(60);
+    expect(tier1Text).not.toMatch(/Machu Picchu/i);
+    expect(tier1Text).not.toMatch(/chemical symbol for potassium/i);
+    expect(tier1Text).not.toMatch(/strait separates Spain from Morocco/i);
+    expect(QUESTIONS.some((q) => /Machu Picchu/i.test(q.question) && q.tier >= 2)).toBe(true);
+    expect(QUESTIONS.some((q) => /chemical symbol for potassium/i.test(q.question) && q.tier >= 2)).toBe(true);
+    expect(QUESTIONS.some((q) => /strait separates Spain from Morocco/i.test(q.question) && q.tier >= 2)).toBe(true);
+
+    const venus = QUESTIONS.find((q) => /spin once on its axis than to orbit the Sun/i.test(q.question));
+    expect(venus).toBeTruthy();
+    expect(venus.answer).toBe("Venus");
+    expect(venus.options).toContain("Venus");
+    expect(venus.options).not.toContain("Mercury");
+    expect(QUESTIONS.map((q) => q.question)).not.toContain("Which planet has a day longer than its year?");
   });
 
   it("keeps Expert and Master draws on hard tiers instead of dropping to easy leftovers", () => {
