@@ -28,6 +28,17 @@ import { TIER_LABELS } from "./game/difficulty.js";
 import { setAudio, sfx } from "./game/audio.js";
 import { launchCelebration } from "./game/celebrate.js";
 import { todayKey } from "./game/rng.js";
+import { dailyStreakLabel, recordDailyCompletion, visibleDailyStreak } from "./game/dailyStreak.js";
+import { shareScore } from "./game/share.js";
+import {
+  PRIVACY_URL,
+  ROCKET_ROW_RALLY_URL,
+  SIGNUP_HEADLINE,
+  SIGNUP_HELPER,
+  isValidEmail,
+  shouldShowSignup,
+  signupMailto,
+} from "./game/signup.js";
 import {
   createRun,
   rotateTrayPiece,
@@ -70,6 +81,10 @@ let rotateHintToastTimer = 0;
 let rotateFitNudgeVisible = false;
 let rotateFitNudgeTimer = 0;
 let rotatedThisSession = false;
+let shareCopied = false;
+let shareCopiedTimer = 0;
+let signupEmail = "";
+let signupError = "";
 
 function persist() {
   if (save.seenRotateHint) markRotateHintSeen(save);
@@ -270,6 +285,8 @@ function startMode(mode, levelId) {
   selected = null;
   paused = false;
   screen = "play";
+  shareCopied = false;
+  signupError = "";
   rotatedThisSession = false;
   rotateHintToastShown = false;
   rotateHintToastVisible = false;
@@ -308,6 +325,9 @@ function recordBests() {
   if (run.mode === "classic") save.bestClassic = Math.max(save.bestClassic, run.score);
   if (run.mode === "daily") {
     save.bestDaily[run.dailyKey] = Math.max(save.bestDaily[run.dailyKey] || 0, run.score);
+    if (run.status === "over" || run.status === "won") {
+      save.dailyStreak = recordDailyCompletion(save.dailyStreak, todayKey());
+    }
   }
   if (run.mode === "levels") {
     save.bestLevels = Math.max(save.bestLevels, run.score);
@@ -353,6 +373,14 @@ function pieceHtml(piece, cell = 18, gap = 3) {
   return `<div class="piece" style="grid-template-columns:repeat(${size.cols}, ${cell}px);gap:${gap}px">${cells.join("")}</div>`;
 }
 
+function currentDailyStreak() {
+  return visibleDailyStreak(save.dailyStreak, todayKey());
+}
+
+function dailyStreakBadge() {
+  return `<span class="streak-badge" data-testid="daily-streak">${dailyStreakLabel(currentDailyStreak())}</span>`;
+}
+
 function renderHome() {
   const stars = Object.values(save.levels.stars).reduce((a, b) => a + b, 0);
   return `
@@ -369,11 +397,15 @@ function renderHome() {
         save.activeGame
           ? `<button class="arcade-btn continue-btn" data-testid="continue-game"><strong>${CONTINUE_LABEL}</strong><span>${labelMode(save.activeGame)} · Score ${save.activeGame.score}</span></button>
              <button class="ghost-btn" data-testid="exit-saved" style="width:100%;margin-bottom:8px">${EXIT_LABEL}</button>`
-          : `<button class="arcade-btn play-now" data-testid="play-now"><strong>PLAY NOW</strong><span>Classic · chase your best score</span></button>`
+          : `<button class="arcade-btn play-now" data-testid="play-now"><strong>Classic</strong><span>Play now · chase your best score · Best ${save.bestClassic}</span></button>`
       }
       <div class="mode-grid">
-        <button class="mode-btn mode-classic" data-testid="start-classic"><strong>Classic</strong><span>Endless puzzle · Best ${save.bestClassic}</span></button>
-        <button class="mode-btn mode-daily" data-testid="start-daily"><strong>Daily Challenge</strong><span>Same board for everyone today · Best ${save.bestDaily[todayKey()] || 0}</span></button>
+        ${
+          save.activeGame
+            ? `<button class="mode-btn mode-classic" data-testid="start-classic"><strong>Classic</strong><span>Endless puzzle · Best ${save.bestClassic}</span></button>`
+            : ""
+        }
+        <button class="mode-btn mode-daily" data-testid="start-daily"><strong>Daily Challenge</strong><span>Same board for everyone today · Best ${save.bestDaily[todayKey()] || 0}</span>${dailyStreakBadge()}</button>
         <button class="mode-btn mode-levels" data-testid="start-levels"><strong>Levels</strong><span>${LEVELS.length}-level campaign · ${stars} stars earned</span></button>
         <button class="mode-btn mode-rules" data-testid="how-to-play-open"><strong>How to Play</strong><span>Place, spin, clear, and win trivia</span></button>
         <a class="mode-btn mode-labs" data-testid="delavido-labs-link" href="https://delavidolabs.com" target="_blank" rel="noopener noreferrer"><strong>More from Delavido Labs</strong><span>Visit delavidolabs.com</span></a>
@@ -382,6 +414,18 @@ function renderHome() {
       ${legalLinks()}
     </main>
   `;
+}
+
+function signupCard() {
+  return `<form class="signup-card" data-testid="signup-card" novalidate>
+    <strong>${SIGNUP_HEADLINE}</strong>
+    <div class="signup-row">
+      <input type="email" data-testid="signup-email" name="email" autocomplete="email" placeholder="Adult email" value="${escapeAttr(signupEmail)}" />
+      <button class="primary-btn" type="submit" data-testid="signup-join">Join</button>
+    </div>
+    ${signupError ? `<p class="signup-error" data-testid="signup-error">${signupError}</p>` : ""}
+    <p class="signup-helper">${SIGNUP_HELPER.replace("Privacy Policy", `<a data-testid="signup-privacy" href="${PRIVACY_URL}" target="_blank" rel="noopener noreferrer">Privacy Policy</a>`)}</p>
+  </form>`;
 }
 
 function legalLinks(compact = false) {
@@ -466,7 +510,7 @@ function renderPlay() {
     <section class="play-screen" data-testid="play-screen">
       <div class="topbar game-hud">
         <button class="chip-btn" data-testid="pause-open">Menu</button>
-        <div class="brand play-brand"><strong>Trivia Tumble</strong><span>${labelMode(run)}</span></div>
+        <div class="brand play-brand"><strong>Trivia Tumble</strong><span>${labelMode(run)}${run.mode === "daily" ? ` · ${dailyStreakLabel(currentDailyStreak())}` : ""}</span></div>
         <div class="hud-actions">
           <button class="icon-btn" data-testid="mute-toggle">${save.settings.muted ? "🔇" : "🔊"}</button>
           <button class="icon-btn" data-testid="settings-open">⚙️</button>
@@ -632,21 +676,45 @@ function renderOverlays() {
   if (run && (run.status === "won" || run.status === "over") && !run.trivia) {
     const actions = overlayActions({ status: run.status, mode: run.mode, levelId: run.levelId, lastLevelId: LEVELS.length });
     const stars = run.status === "won" ? starsForRun(run) : 0;
-    html += `<div class="overlay" data-testid="game-over"><div class="modal-card">
-      <h2>${run.status === "won" ? "Level Complete!" : "Board locked"}</h2>
+    const dailyDone = run.mode === "daily";
+    const title = run.status === "won" ? "Level Complete!" : dailyDone ? "Daily Challenge complete" : "Board locked";
+    html += `<div class="overlay" data-testid="game-over"><div class="modal-card end-card">
+      <h2>${title}</h2>
       <p>Score ${run.score} · Lines ${run.lines} · Best combo ${run.bestCombo}x</p>
+      ${dailyDone ? `<p class="streak-line" data-testid="daily-complete-streak">${dailyStreakLabel(currentDailyStreak())}</p>` : ""}
       ${run.status === "won" ? `<p class="stars">${"★".repeat(stars)}${"☆".repeat(3 - stars)}</p>` : ""}
       <div class="banner-actions">
         <button class="primary-btn" data-testid="continue-btn">${CONTINUE_LABEL}</button>
         <button class="ghost-btn" data-testid="exit-btn">${EXIT_LABEL}</button>
       </div>
+      <button class="ghost-btn share-btn" data-testid="share-score">${shareCopied ? "Copied!" : "Share Score"}</button>
+      ${shouldShowSignup({ score: run.score, mode: run.mode, status: run.status }) ? signupCard() : ""}
+      ${run.status === "over" ? `<a class="ghost-btn rally-link" data-testid="rocket-row-rally" href="${ROCKET_ROW_RALLY_URL}" target="_blank" rel="noopener noreferrer">Try Rocket Row Rally</a>` : ""}
     </div></div>`;
   }
   return html;
 }
 
+function escapeAttr(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;");
+}
+
+function maybeRecordDailyRun() {
+  if (run?.mode === "daily" && (run.status === "over" || run.status === "won")) {
+    const next = recordDailyCompletion(save.dailyStreak, todayKey());
+    if (next.streak !== save.dailyStreak?.streak || next.lastDate !== save.dailyStreak?.lastDate) {
+      save.dailyStreak = next;
+      persist();
+    }
+  }
+}
+
 function render() {
   applyAudio();
+  maybeRecordDailyRun();
   root.innerHTML = `
     <div class="app-shell">
       <div class="sparkles" aria-hidden="true">${Array.from({ length: 16 }, (_, i) => `<i style="left:${6 + ((i * 17) % 88)}%;top:${4 + ((i * 23) % 90)}%;animation-delay:${(i % 7) * 0.35}s"></i>`).join("")}</div>
@@ -663,6 +731,35 @@ function render() {
 function bind() {
   root.querySelector("[data-testid=play-now]")?.addEventListener("click", () => startMode("classic"));
   root.querySelector("[data-testid=start-classic]")?.addEventListener("click", () => startMode("classic"));
+  root.querySelector("[data-testid=share-score]")?.addEventListener("click", async () => {
+    if (!run) return;
+    const result = await shareScore({ modeLabel: labelMode(run), score: run.score });
+    if (result === "copied") {
+      shareCopied = true;
+      window.clearTimeout(shareCopiedTimer);
+      shareCopiedTimer = window.setTimeout(() => {
+        shareCopied = false;
+        if (screen === "play") render();
+      }, 1600);
+      render();
+    }
+  });
+  root.querySelector("[data-testid=signup-email]")?.addEventListener("input", (e) => {
+    signupEmail = e.target.value;
+    signupError = "";
+  });
+  root.querySelector("[data-testid=signup-card]")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const email = String(root.querySelector("[data-testid=signup-email]")?.value || "").trim();
+    signupEmail = email;
+    if (!isValidEmail(email)) {
+      signupError = "Enter a valid email address.";
+      render();
+      return;
+    }
+    signupError = "";
+    window.location.href = signupMailto(email);
+  });
   root.querySelector("[data-testid=start-daily]")?.addEventListener("click", () => startMode("daily"));
   root.querySelector("[data-testid=start-levels]")?.addEventListener("click", () => {
     screen = "levels";
@@ -792,9 +889,9 @@ function bind() {
     const wonTrivia = run.trivia?.correct;
     run = closeTrivia(run);
     if (wonTrivia) celebrate(true);
-    if (run.status === "won") {
+    if (run.status === "won" || run.status === "over") {
       recordBests();
-      celebrate(true, { win: true });
+      if (run.status === "won") celebrate(true, { win: true });
     }
     saveRun();
     render();
