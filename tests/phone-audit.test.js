@@ -126,6 +126,8 @@ describe("phone audit UI", () => {
     expect(classicButtons).toHaveLength(1);
     expect(document.querySelector("[data-testid=daily-streak]")?.textContent).toBe("🔥 3-day streak");
     expect(document.querySelector("[data-testid=start-daily]")).toBeTruthy();
+    expect(document.querySelector("[data-testid=home-logo]")?.getAttribute("src")).toBe("./logo.svg");
+    expect(document.querySelector("[data-testid=home-logo]")?.getAttribute("alt")).toBe("Trivia Tumble");
   });
 
   it("shows Share Score, signup, and Rocket Row Rally after a good game-over score", async () => {
