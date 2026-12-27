@@ -389,8 +389,8 @@ function renderHome() {
         <button class="icon-btn" data-testid="mute-toggle" aria-label="${save.settings.muted ? "Unmute" : "Mute"}">${save.settings.muted ? "🔇" : "🔊"}</button>
         <button class="icon-btn" data-testid="settings-open" aria-label="Options">⚙️</button>
       </div>
-      <div class="brand" style="align-items:center;margin:8px 0 12px">
-        <strong style="font-size:2rem">Trivia Tumble</strong>
+      <div class="brand home-brand">
+        <img class="home-logo" data-testid="home-logo" src="./logo.svg" alt="Trivia Tumble" width="320" height="105" />
         <span>Clear the blocks. Learn the facts.</span>
       </div>
       ${
@@ -510,7 +510,10 @@ function renderPlay() {
     <section class="play-screen" data-testid="play-screen">
       <div class="topbar game-hud">
         <button class="chip-btn" data-testid="pause-open">Menu</button>
-        <div class="brand play-brand"><strong>Trivia Tumble</strong><span>${labelMode(run)}${run.mode === "daily" ? ` · ${dailyStreakLabel(currentDailyStreak())}` : ""}</span></div>
+        <div class="brand play-brand">
+          <img class="play-icon" data-testid="play-icon" src="./icon-192.png" alt="" width="28" height="28" />
+          <div class="play-brand-copy"><strong>Trivia Tumble</strong><span>${labelMode(run)}${run.mode === "daily" ? ` · ${dailyStreakLabel(currentDailyStreak())}` : ""}</span></div>
+        </div>
         <div class="hud-actions">
           <button class="icon-btn" data-testid="mute-toggle">${save.settings.muted ? "🔇" : "🔊"}</button>
           <button class="icon-btn" data-testid="settings-open">⚙️</button>

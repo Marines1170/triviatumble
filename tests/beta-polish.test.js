@@ -38,10 +38,24 @@ describe("beta polish standards", () => {
     expect(existsSync(new URL("../public/apple-touch-icon.png", import.meta.url))).toBe(true);
     expect(existsSync(new URL("../public/icon-192.png", import.meta.url))).toBe(true);
     expect(existsSync(new URL("../public/icon-512.png", import.meta.url))).toBe(true);
+    expect(existsSync(new URL("../public/icon-1024.png", import.meta.url))).toBe(true);
+    expect(existsSync(new URL("../public/favicon.ico", import.meta.url))).toBe(true);
+    expect(existsSync(new URL("../branding/icons/icon-1024.png", import.meta.url))).toBe(true);
+    expect(existsSync(new URL("../public/logo.svg", import.meta.url))).toBe(true);
+    expect(existsSync(new URL("../public/logo-transparent.png", import.meta.url))).toBe(true);
+    expect(read("public/favicon.svg")).toContain('id="bgTT"');
+    expect(read("public/favicon.svg")).not.toContain(">TT</text>");
     expect(manifest.icons.some((icon) => icon.sizes === "192x192" && icon.type === "image/png")).toBe(true);
     expect(manifest.icons.some((icon) => icon.sizes === "512x512" && icon.type === "image/png")).toBe(true);
     expect(manifest.description).toContain(String(QUESTIONS.length));
     expect(manifest.description).not.toContain("500+");
+  });
+
+  it("wires the approved logo into the home header", () => {
+    const main = read("src/main.js");
+    expect(main).toContain('data-testid="home-logo"');
+    expect(main).toContain('src="./logo.svg"');
+    expect(main).toContain('alt="Trivia Tumble"');
   });
 
   it("keeps rotate and other controls at a 44px touch target", () => {

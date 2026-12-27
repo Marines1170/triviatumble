@@ -92,7 +92,41 @@ button { cursor: pointer; }
 .brand { display: flex; flex-direction: column; line-height: 1.05; }
 .brand strong { font-family: Fredoka, sans-serif; font-size: 1.15rem; }
 .brand span { color: var(--muted); font-size: 0.72rem; }
-.play-brand { text-align: center; flex: 1; min-width: 0; }
+.home-brand {
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 10px;
+  text-align: center;
+}
+.home-logo {
+  display: block;
+  width: min(320px, 100%);
+  height: auto;
+  max-height: 112px;
+  object-fit: contain;
+}
+.play-brand {
+  text-align: center;
+  flex: 1;
+  min-width: 0;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.play-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  flex: 0 0 auto;
+  object-fit: cover;
+}
+.play-brand-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  align-items: center;
+}
 .play-brand strong { white-space: nowrap; font-size: 0.95rem; }
 .top-actions, .hud-actions { display: flex; gap: 6px; }
 .icon-btn, .chip-btn, .ghost-btn, .arcade-btn, .primary-btn {
@@ -699,6 +733,8 @@ button { cursor: pointer; }
 }
 @media (width <= 420px) {
   .play-brand strong { font-size: 0.78rem; }
+  .play-icon { width: 24px; height: 24px; border-radius: 7px; }
+  .home-logo { max-height: 104px; }
   .hud-pill b { font-size: 0.82rem; }
   .score-hero b { font-size: 1.15rem; }
   .power-btn { font-size: 0.64rem; }
